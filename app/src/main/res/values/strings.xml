@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">FieldSync</string>
+    <string name="field_visits">FIELD VISITS</string>
+    <string name="add_visit_action">+  Add visit</string>
+    <string name="todays_visits">Today\'s visits</string>
+    <string name="empty_visits_title">No visits yet</string>
+    <string name="empty_visits_message">Your visits will show up here.\nAdd one whenever you\'re ready.</string>
+    <string name="empty_visits_icon" translatable="false">↗</string>
+    <string name="sync_status_pending">WAITING TO SYNC</string>
+    <string name="sync_status_syncing">SYNCING…</string>
+    <string name="sync_status_synced">SYNCED</string>
+    <string name="sync_status_failed">FAILED</string>
+    <string name="add_visit_title">Add a visit</string>
+    <string name="back">Back</string>
+    <string name="record_visit_title">Record the visit</string>
+    <string name="shop_name_required">Shop name *</string>
+    <string name="shop_name_example">e.g. Corner Market</string>
+    <string name="outcome_required">Outcome *</string>
+    <string name="visit_note_optional">Note (optional)</string>
+    <string name="visit_note_hint">Add any useful details</string>
+    <string name="save_visit">Save visit</string>
+    <string name="outcome_successful">Successful</string>
+    <string name="outcome_not_available">Not Available</string>
+    <string name="outcome_follow_up_required">Follow-up Required</string>
+    <string name="visit_save_error">The visit could not be saved.</string>
+    <string name="visit_sync_schedule_error">The visit is saved on this device, but background sync could not be scheduled. Reopen the app to retry.</string>
+    <string name="dismiss">Dismiss</string>
+</resources>
