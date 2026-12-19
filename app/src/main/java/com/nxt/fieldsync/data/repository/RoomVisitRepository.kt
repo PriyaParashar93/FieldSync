@@ -33,16 +33,22 @@ class RoomVisitRepository @Inject constructor(
     }
 
     override suspend fun addVisit(shopName: String, outcome: VisitOutcome, note: String) {
-        visitDao.insert(
+        val createdAt = System.currentTimeMillis()
+        visitDao.insertIfNotRecentDuplicate(
             VisitEntity(
                 id = UUID.randomUUID().toString(),
                 shopName = shopName.trim(),
                 outcome = outcome.name,
                 note = note.trim(),
-                createdAt = System.currentTimeMillis(),
+                createdAt = createdAt,
                 syncStatus = SyncStatus.PENDING.name
-            )
+            ),
+            windowStart = createdAt - DUPLICATE_WINDOW_MS
         )
+    }
+
+    private companion object {
+        const val DUPLICATE_WINDOW_MS = 2_000L
     }
 
     override suspend fun getVisitsToSync(): List<Visit> =

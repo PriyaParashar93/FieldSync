@@ -1,5 +1,6 @@
 package com.nxt.fieldsync.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,15 +33,28 @@ fun FieldSyncNavigation(viewModel: VisitsViewModel) {
             )
         }
         composable(ADD_VISIT_ROUTE) {
+            BackHandler {
+                viewModel.cancelSaveAndClearState()
+                if (navController.currentDestination?.route == ADD_VISIT_ROUTE) {
+                    navController.popBackStack(TODAY_VISITS_ROUTE, false)
+                }
+            }
             AddVisitScreen(
                 state = addVisitState,
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    viewModel.cancelSaveAndClearState()
+                    if (navController.currentDestination?.route == ADD_VISIT_ROUTE) {
+                        navController.popBackStack(TODAY_VISITS_ROUTE, false)
+                    }
+                },
                 onSave = viewModel::saveVisit
             )
 
             LaunchedEffect(addVisitState.saved) {
                 if (addVisitState.saved) {
-                    navController.popBackStack()
+                    if (navController.currentDestination?.route == ADD_VISIT_ROUTE) {
+                        navController.popBackStack(TODAY_VISITS_ROUTE, false)
+                    }
                     if (addVisitState.syncWarning == null) {
                         viewModel.clearSaveState()
                     }

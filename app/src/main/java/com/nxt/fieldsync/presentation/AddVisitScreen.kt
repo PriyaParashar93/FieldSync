@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,6 +20,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nxt.fieldsync.R
@@ -41,6 +44,24 @@ fun AddVisitScreen(
     var shopName by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var outcome by remember { mutableStateOf<VisitOutcome?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.isSaving, state.error, state.saved) {
+        if (!state.isSaving && (state.error != null || state.saved)) {
+            isSubmitting = false
+        }
+    }
+
+    val submitVisit = remember(shopName, outcome, note) {
+        {
+            if (!isSubmitting && !state.isSaving) {
+                outcome?.let {
+                    isSubmitting = true
+                    onSave(shopName, it, note)
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -75,10 +96,16 @@ fun AddVisitScreen(
                 Text(stringResource(R.string.outcome_required), style = MaterialTheme.typography.titleSmall)
                 VisitOutcome.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = outcome == option,
+                                onClick = { outcome = option },
+                                role = Role.RadioButton
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(selected = outcome == option, onClick = { outcome = option })
+                        RadioButton(selected = outcome == option, onClick = null)
                         Text(
                             option.displayName(),
                             modifier = Modifier.padding(start = 4.dp),
@@ -100,8 +127,8 @@ fun AddVisitScreen(
             }
             Spacer(Modifier.weight(1f))
             Button(
-                onClick = { outcome?.let { onSave(shopName, it, note) } },
-                enabled = shopName.isNotBlank() && outcome != null && !state.isSaving,
+                onClick = submitVisit,
+                enabled = shopName.isNotBlank() && outcome != null && !state.isSaving && !isSubmitting,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {

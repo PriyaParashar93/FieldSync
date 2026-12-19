@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class AddVisitState(
     val isSaving: Boolean = false,
@@ -38,17 +40,21 @@ class VisitsViewModel @Inject constructor(
 
     private val _addVisitState = MutableStateFlow(AddVisitState())
     val addVisitState: StateFlow<AddVisitState> = _addVisitState.asStateFlow()
+    private val saveInProgress = AtomicBoolean(false)
+    private var saveJob: Job? = null
 
     fun saveVisit(shopName: String, outcome: VisitOutcome, note: String) {
-        if (shopName.isBlank() || _addVisitState.value.isSaving) return
+        if (shopName.isBlank() || !saveInProgress.compareAndSet(false, true)) return
 
-        viewModelScope.launch {
-            _addVisitState.value = AddVisitState(isSaving = true)
+        _addVisitState.value = AddVisitState(isSaving = true)
+        saveJob = viewModelScope.launch {
             try {
                 visitRepository.addVisit(shopName, outcome, note)
             } catch (error: CancellationException) {
+                saveInProgress.set(false)
                 throw error
             } catch (error: Exception) {
+                saveInProgress.set(false)
                 _addVisitState.value = AddVisitState(
                     error = error.localizedMessage ?: context.getString(R.string.visit_save_error)
                 )
@@ -68,7 +74,16 @@ class VisitsViewModel @Inject constructor(
         }
     }
 
+    fun cancelSaveAndClearState() {
+        saveJob?.cancel()
+        saveJob = null
+        saveInProgress.set(false)
+        _addVisitState.value = AddVisitState()
+    }
+
     fun clearSaveState() {
+        saveInProgress.set(false)
+        saveJob = null
         _addVisitState.value = AddVisitState()
     }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +29,21 @@ import org.robolectric.annotation.Config
 class VisitRepositoryTest {
     private val context: Application
         get() = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun repeatedSaveWithinDuplicateWindowStoresOnlyOneVisit() = runBlocking {
+        val database = inMemoryDatabase()
+        try {
+            val repository = repository(database)
+            repeat(5) {
+                repository.addVisit("Northside Grocer", VisitOutcome.SUCCESSFUL, "Order placed")
+            }
+
+            assertEquals(1, repository.observeVisitsForToday().first().size)
+        } finally {
+            database.close()
+        }
+    }
 
     @Test
     fun visitRemainsAvailableAfterDatabaseIsReopened() = runBlocking {
@@ -104,6 +120,33 @@ class VisitRepositoryTest {
         }
     }
 
+    @Test
+    fun syncUploadsVisitsConcurrentlyInBoundedBatches() = runBlocking {
+        val database = inMemoryDatabase()
+        val syncService = ConcurrentBatchSyncService(expectedConcurrentUploads = 5)
+        try {
+            val repository = repository(database)
+            repeat(5) { index ->
+                repository.addVisit("Shop $index", VisitOutcome.SUCCESSFUL, "")
+            }
+            val syncVisits = SyncVisitsUseCase(repository, syncService)
+
+            val sync = async { syncVisits() }
+            syncService.allUploadsStarted.await()
+            assertEquals(5, syncService.maxConcurrentUploads.get())
+
+            syncService.completeUploads.complete(Unit)
+            assertEquals(SyncResult.COMPLETED, sync.await())
+            assertEquals(
+                List(5) { SyncStatus.SYNCED },
+                repository.observeVisitsForToday().first().map { it.syncStatus }
+            )
+        } finally {
+            syncService.completeUploads.complete(Unit)
+            database.close()
+        }
+    }
+
     private fun repository(database: FieldSyncDatabase) = RoomVisitRepository(database.visitDao())
 
     private fun inMemoryDatabase() =
@@ -134,6 +177,26 @@ class VisitRepositoryTest {
         override suspend fun upload(visit: Visit) {
             started.complete(Unit)
             completeUpload.await()
+        }
+    }
+
+    private class ConcurrentBatchSyncService(
+        private val expectedConcurrentUploads: Int
+    ) : VisitSyncService {
+        val allUploadsStarted = CompletableDeferred<Unit>()
+        val completeUploads = CompletableDeferred<Unit>()
+        val maxConcurrentUploads = AtomicInteger()
+        private val activeUploads = AtomicInteger()
+
+        override suspend fun upload(visit: Visit) {
+            val active = activeUploads.incrementAndGet()
+            maxConcurrentUploads.updateAndGet { current -> maxOf(current, active) }
+            if (active == expectedConcurrentUploads) allUploadsStarted.complete(Unit)
+            try {
+                completeUploads.await()
+            } finally {
+                activeUploads.decrementAndGet()
+            }
         }
     }
 }
